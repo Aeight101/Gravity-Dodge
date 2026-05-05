@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GRAVITY DODGE - 무한 회피 게임</title>
+    <style>
+        :root { --main-color: #00f2ff; --bg-color: #0a0a0a; }
+        body { margin: 0; padding: 0; background: var(--bg-color); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; touch-action: none; }
+        canvas { display: block; width: 100vw; height: 100vh; }
+        
+        /* UI 레이어 */
+        #game-ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .score-box { position: absolute; top: 20px; width: 100%; text-align: center; font-size: 2rem; font-weight: bold; text-shadow: 0 0 10px var(--main-color); }
+        
+        /* 오버레이 창 */
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; }
+        h1 { font-size: 3rem; margin-bottom: 10px; color: var(--main-color); text-transform: uppercase; letter-spacing: 5px; }
+        p { margin-bottom: 20px; font-size: 1.1rem; color: #aaa; }
+        button { padding: 15px 40px; font-size: 1.5rem; background: var(--main-color); border: none; border-radius: 50px; color: black; font-weight: bold; cursor: pointer; transition: 0.3s; pointer-events: auto; }
+        button:hover { transform: scale(1.1); box-shadow: 0 0 20px var(--main-color); }
+    </style>
+</head>
+<body>
+
+    <div id="game-ui">
+        <div class="score-box">SCORE: <span id="currentScore">0</span></div>
+    </div>
+
+    <div id="overlay">
+        <h1 id="title">Gravity Dodge</h1>
+        <p id="desc">화면을 터치하거나 드래그하여 장애물을 피하세요!</p>
+        <button id="startBtn">START GAME</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const currentScoreElement = document.getElementById('currentScore');
+        const overlay = document.getElementById('overlay');
+        const startBtn = document.getElementById('startBtn');
+        const title = document.getElementById('title');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let score = 0;
+        let gameActive = false;
+        let player = { x: canvas.width/2, y: canvas.height/2, size: 15 };
+        let obstacles = [];
+
+        // 조작 이벤트 (마우스 & 터치 통합)
+        const move = (e) => {
+            if (!gameActive) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            player.x = clientX;
+            player.y = clientY;
+        };
+
+        window.addEventListener('mousemove', move);
+        window.addEventListener('touchmove', (e) => { e.preventDefault(); move(e); }, { passive: false });
+
+        function spawn() {
+            if (!gameActive) return;
+            const size = Math.random() * 40 + 20;
+            obstacles.push({
+                x: Math.random() * canvas.width,
+                y: -50,
+                size: size,
+                speed: 4 + (score / 10)
+            });
+            setTimeout(spawn, Math.max(200, 1000 - (score * 20)));
+        }
+
+        function update() {
+            if (!gameActive) return;
+            obstacles.forEach((ob, i) => {
+                ob.y += ob.speed;
+                const dist = Math.hypot(player.x - ob.x, player.y - ob.y);
+                if (dist < (player.size + ob.size/2)) endGame();
+                if (ob.y > canvas.height + 100) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    currentScoreElement.innerText = score;
+                }
+            });
+        }
+
+        function draw() {
+            ctx.fillStyle = 'rgba(10, 10, 10, 0.2)'; // 잔상 효과
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 플레이어 (네온 효과)
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00f2ff';
+            ctx.fillStyle = '#00f2ff';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size, 0, Math.PI*2);
+            ctx.fill();
+
+            // 장애물
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ff0055';
+            ctx.fillStyle = '#ff0055';
+            obstacles.forEach(ob => {
+                ctx.fillRect(ob.x - ob.size/2, ob.y - ob.size/2, ob.size, ob.size);
+            });
+
+            if (gameActive) requestAnimationFrame(draw);
+            update();
+        }
+
+        function startGame() {
+            score = 0;
+            currentScoreElement.innerText = "0";
+            obstacles = [];
+            gameActive = true;
+            overlay.style.display = 'none';
+            spawn();
+            draw();
+        }
+
+        function endGame() {
+            gameActive = false;
+            title.innerText = "GAME OVER";
+            title.style.color = "#ff0055";
+            document.getElementById('desc').innerText = "최종 점수: " + score;
+            startBtn.innerText = "RETRY";
+            overlay.style.display = 'flex';
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
